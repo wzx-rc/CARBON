@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Régie</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="window">
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region>
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v5M4.6 4.2a5 5 0 1 0 6.8 0"/></svg>
+      <span data-tauri-drag-region>Régie</span>
+      <span class="badge" id="platform-badge" hidden></span>
+    </div>
+    <div class="titlebar-right">
+      <button class="master" id="master" aria-pressed="false" aria-label="Interrupteur maître du thème">
+        <span class="dot"></span>
+        <span class="master-label" id="master-label">Thème coupé</span>
+        <span class="switch"><span class="knob"></span></span>
+      </button>
+      <div class="winctl">
+        <button id="win-min" aria-label="Réduire"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8"/></svg></button>
+        <button id="win-max" aria-label="Agrandir"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7"/></svg></button>
+        <button id="win-close" class="close" aria-label="Fermer"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="sidebar" id="nav" aria-label="Sections"></nav>
+    <main class="content" id="content" tabindex="-1"></main>
+  </div>
+</div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<script src="mock.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

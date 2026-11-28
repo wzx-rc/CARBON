@@ -1,0 +1,16 @@
+[package]
+name = "regie-restore"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Remet Windows d'origine sans passer par l'interface de Régie"
+
+[[bin]]
+name = "regie-restore"
+path = "src/main.rs"
+
+[dependencies]
+regie-core = { path = "../regie-core" }
+
+[build-dependencies]
+embed-manifest = "1.4"

@@ -1,0 +1,16 @@
+[package]
+name = "regie"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Régie : le hub de contrôle du thème Windows"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+regie-core = { path = "../crates/regie-core" }
+tauri = { version = "2", features = [] }
+tauri-plugin-global-shortcut = "2"
+serde.workspace = true
+serde_json.workspace = true

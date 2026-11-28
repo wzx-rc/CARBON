@@ -1,0 +1,175 @@
+# Barre du haut Carbone, générée par Régie.
+# Régie lance YASB avec YASB_CONFIG_HOME pointé sur ce dossier :
+# ta propre configuration (~/.config/yasb) n'est jamais modifiée.
+watch_stylesheet: true
+watch_config: true
+debug: false
+update_check: false
+show_systray: false
+
+bars:
+  carbone:
+    enabled: true
+    screens: ["primary"]
+    class_name: "yasb-bar"
+    style: "bar"
+    alignment:
+      position: "top"
+      align: "center"
+    blur_effect:
+      enabled: false
+      dark_mode: true
+      round_corners: false
+      border_color: "None"
+    window_flags:
+      always_on_top: false
+      windows_app_bar: true
+      hide_on_fullscreen: true
+    dimensions:
+      width: "100%"
+      height: 30
+    padding:
+      top: 0
+      left: 0
+      bottom: 0
+      right: 0
+    animation:
+      enabled: true
+      duration: 300
+      type: "fade"
+    widgets:
+      left: ["home", "active_window"]
+      center: []
+      right: ["media", "claude", "volume", "wifi", "battery", "clock"]
+
+widgets:
+  home:
+    type: "yasb.home.HomeWidget"
+    options:
+      label: "<span></span>"
+      menu_list:
+        - { title: "Dossier personnel", path: "~" }
+        - { title: "Téléchargements", path: "~\\Downloads" }
+        - { title: "Documents", path: "~\\Documents" }
+        - { separator: true }
+        - { title: "Régie", command: "cmd.exe /c start \"\" \"%ProgramFiles%\\Regie\\regie.exe\"" }
+        - { title: "Paramètres Windows", uri: "ms-settings:" }
+      system_menu: true
+      power_menu: true
+      blur: false
+      round_corners: true
+      round_corners_type: "normal"
+      border_color: "None"
+      offset_top: 6
+      offset_left: 0
+      alignment: "left"
+      direction: "down"
+      menu_labels:
+        shutdown: "Arrêter"
+        restart: "Redémarrer"
+        hibernate: "Mettre en veille prolongée"
+        logout: "Se déconnecter"
+        lock: "Verrouiller"
+        sleep: "Mettre en veille"
+        system: "Paramètres système"
+        about: "À propos de ce PC"
+        task_manager: "Gestionnaire des tâches"
+
+  active_window:
+    type: "yasb.active_window.ActiveWindowWidget"
+    options:
+      label: "{win[process][name]}"
+      label_alt: "{win[title]}"
+      label_no_window: "Bureau"
+      label_icon: false
+      max_length: 48
+      max_length_ellipsis: "…"
+      monitor_exclusive: true
+
+  media:
+    type: "yasb.media.MediaWidget"
+    options:
+      label: "{title}{s}{artist}"
+      label_alt: "{title}"
+      separator: " · "
+      hide_empty: true
+      max_field_size:
+        label: 24
+        label_alt: 32
+      show_thumbnail: false
+      controls_only: false
+      controls_left: false
+      controls_hide: true
+
+  claude:
+    type: "yasb.claude_usage.ClaudeUsageWidget"
+    options:
+      label: "Claude {five_hour} %"
+      label_alt: "Claude 7 j {seven_day} %"
+      update_interval: 300
+      callbacks:
+        on_left: "toggle_menu"
+        on_right: "toggle_label"
+
+  volume:
+    type: "yasb.volume.VolumeWidget"
+    options:
+      label: "<span>{icon}</span>"
+      label_alt: "<span>{icon}</span> {level}"
+      icons:
+        "muted": ""
+        "10": ""
+        "30": ""
+        "60": ""
+        "100": ""
+      audio_menu:
+        blur: false
+        round_corners: true
+        round_corners_type: "normal"
+        border_color: "None"
+        alignment: "right"
+        direction: "down"
+      callbacks:
+        on_left: "toggle_volume_menu"
+        on_right: "toggle_mute"
+
+  wifi:
+    type: "yasb.wifi.WifiWidget"
+    options:
+      label: "<span>{wifi_icon}</span>"
+      label_alt: "{wifi_name}"
+      update_interval: 5000
+      ethernet_label: "<span>{wifi_icon}</span>"
+      ethernet_label_alt: "{ip_addr}"
+      ethernet_icon: ""
+      wifi_icons: ["", "", "", "", ""]
+      callbacks:
+        on_left: "toggle_menu"
+        on_right: "toggle_label"
+
+  battery:
+    type: "yasb.battery.BatteryWidget"
+    options:
+      label: "<span>{icon}</span> {percent} %"
+      label_alt: "{time_remaining}"
+      update_interval: 10000
+      hide_unsupported: true
+      charging_options:
+        icon_format: "{icon}"
+        blink_charging_icon: false
+      status_icons:
+        icon_charging: ""
+        icon_critical: ""
+        icon_low: ""
+        icon_medium: ""
+        icon_high: ""
+        icon_full: ""
+
+  clock:
+    type: "yasb.clock.ClockWidget"
+    options:
+      label: "{%a %d %b  %H:%M}"
+      label_alt: "{%A %d %B %Y}"
+      locale: "fr_FR"
+      update_interval: 1000
+      timezones: []

@@ -1,0 +1,80 @@
+/* Barre du haut Carbone, générée par Régie. Couleurs : {{PALETTE}}. */
+* {
+    font-size: 12px;
+    font-family: "Segoe UI Variable Text", "Segoe UI";
+    font-weight: 400;
+}
+.yasb-bar {
+    background-color: {{BG}};
+    border-bottom: 1px solid {{LINE}};
+    padding: 0 8px;
+}
+.widget {
+    padding: 0 7px;
+    margin: 0;
+}
+.widget .label {
+    color: {{INK}};
+    padding: 0 1px;
+}
+.widget .label.alt {
+    color: {{INK}};
+}
+.icon,
+.widget .label span {
+    font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+    font-size: 13px;
+    color: {{INK}};
+}
+.widget-container {
+    background: transparent;
+    border-radius: 6px;
+}
+.widget-container:hover {
+    background: {{HOVER}};
+}
+.active-window-widget .label {
+    font-weight: 600;
+}
+.media-widget .label,
+.claude-usage-widget .label,
+.battery-widget .label {
+    color: {{INK2}};
+}
+.clock-widget .label {
+    color: {{INK}};
+}
+/* Menus et fenêtres surgissantes */
+.context-menu,
+.context-menu .menu-checkbox,
+.home-menu,
+.audio-menu,
+.wifi-menu,
+.claude-usage-menu {
+    background-color: {{SURFACE}};
+    border: 1px solid {{LINE}};
+    border-radius: 10px;
+    color: {{INK}};
+    padding: 4px 0;
+}
+.home-menu .menu-item,
+.context-menu .menu-item {
+    padding: 6px 14px;
+    color: {{INK}};
+}
+.home-menu .menu-item:hover,
+.context-menu .menu-item:hover {
+    background-color: {{HOVER}};
+}
+.home-menu .separator {
+    background-color: {{LINE}};
+    max-height: 1px;
+    margin: 4px 0;
+}
+.tooltip {
+    background-color: {{SURFACE}};
+    border: 1px solid {{LINE}};
+    border-radius: 6px;
+    color: {{INK}};
+    padding: 4px 8px;
+}
