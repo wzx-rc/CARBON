@@ -42,12 +42,23 @@
     { head: "Système" },
     { id: "sources", label: "Sources", icon: "link" },
     { id: "securite", label: "Sécurité", icon: "shield" },
+    { id: "journal", label: "Journal", icon: "pulse" },
   ];
 
   let view = null;
   let section = "overview";
   let query = "";
   let busy = false;
+  let journal = null;
+
+  async function loadJournal() {
+    try {
+      journal = await invoke("get_journal", { lines: 400 });
+    } catch (e) {
+      journal = { path: "", lines: [`Journal illisible : ${e}`] };
+    }
+    if (section === "journal") renderContent();
+  }
 
   const $ = (sel) => document.querySelector(sel);
 
@@ -110,7 +121,7 @@
         : `<button class="nav-item" data-section="${s.id}" ${s.id === section ? 'aria-current="page"' : ""}>${ico(s.icon)}${s.label}${s.group && counts[s.group] ? `<span class="count">${counts[s.group]}</span>` : ""}</button>`
       ).join("")}
       <div class="sidebar-foot">Coupure d'urgence : <kbd>Ctrl+Alt+Maj+R</kbd>, même fenêtre fermée.</div>`;
-    $("#nav").querySelectorAll("[data-section]").forEach((b) => (b.onclick = () => { section = b.dataset.section; query = ""; render(); $("#content").focus(); }));
+    $("#nav").querySelectorAll("[data-section]").forEach((b) => (b.onclick = () => { section = b.dataset.section; query = ""; render(); $("#content").focus(); if (section === "journal") loadJournal(); }));
     const q = $("#q");
     q.oninput = () => { query = q.value; renderContent(); };
     if (query) { q.focus(); q.setSelectionRange(query.length, query.length); }
@@ -223,9 +234,18 @@
           <div class="form-row"><div class="row-text"><div class="row-name">Sortie de secours</div><div class="row-desc" style="white-space:normal">Si Régie ne s'ouvre plus : lance regie-restore.exe, dans le dossier bin de l'installation (C:\\Program Files\\Regie\\bin). Il remet Windows d'origine sans interface.</div></div></div>
           <div class="form-row"><div class="row-text"><div class="row-name">Données</div><div class="mono-path">${esc(view.data_dir)}</div></div></div>
         </div>`;
+    } else if (section === "journal") {
+      const lines = journal ? journal.lines : ["Chargement…"];
+      const cls = (l) => /\[erreur\]|: ÉCHEC/.test(l) ? "err" : /\[attention\]|avertissements/.test(l) ? "warn" : /\[détail\]/.test(l) ? "detail" : "";
+      html = `<div><h1>Journal</h1><p class="lede">Tout ce que Régie a fait, les erreurs comprises, du plus ancien au plus récent. Heures en UTC.</p></div>
+        <div class="journal-bar"><button class="btn" id="j-refresh">${ico("restart")}Actualiser</button><button class="btn" id="j-copy">${ico("link")}Copier</button>
+          <span class="mono-path">${esc(view.journal_path || "")}</span></div>
+        <pre class="journal" id="j-pre">${lines.map((l) => `<span class="${cls(l)}">${esc(l)}</span>`).join("\n")}</pre>`;
     }
     c.innerHTML = html;
     bind(c);
+    const pre = c.querySelector("#j-pre");
+    if (pre) pre.scrollTop = pre.scrollHeight;
   }
 
   function bind(c) {
@@ -242,6 +262,12 @@
     const p = c.querySelector("#panic"); if (p) p.onclick = () => call("panic");
     const rp = c.querySelector("#rp"); if (rp) rp.onclick = () => call("restore_point");
     const as = c.querySelector("#autostart"); if (as) as.onclick = () => call("set_autostart", { on: !view.autostart });
+    const jr = c.querySelector("#j-refresh"); if (jr) jr.onclick = loadJournal;
+    const jc = c.querySelector("#j-copy");
+    if (jc) jc.onclick = async () => {
+      try { await navigator.clipboard.writeText((journal?.lines || []).join("\n")); toast({ level: "info", text: "Journal copié." }); }
+      catch (e) { toast({ level: "error", text: `Copie impossible : ${e}` }); }
+    };
   }
 
   // ---------- Fenêtre ----------

@@ -1,6 +1,7 @@
 //! Le moteur : applique, retire, garde la trace de l'état d'origine.
 
 use crate::catalog::{self, Group, Impact};
+use crate::journal::Journal;
 use crate::model::{image_name, parse_hex, Action, Original, Palette, State};
 use crate::platform::Platform;
 use anyhow::{Context, Result};
@@ -72,12 +73,14 @@ pub struct View {
     pub active: usize,
     pub wired: usize,
     pub data_dir: String,
+    pub journal_path: String,
 }
 
 pub struct Engine {
     platform: Box<dyn Platform>,
     pub state: State,
     path: PathBuf,
+    journal: Journal,
 }
 
 impl Engine {
@@ -86,15 +89,28 @@ impl Engine {
         let dir = platform.data_dir();
         std::fs::create_dir_all(&dir).with_context(|| format!("Création de {}", dir.display()))?;
         let path = dir.join("state.json");
+        let journal = Journal::new(&dir);
         let state = match std::fs::read_to_string(&path) {
-            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|_| {
+            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
                 // État illisible : on le garde de côté plutôt que de l'écraser.
                 let _ = std::fs::copy(&path, dir.join("state.corrompu.json"));
+                journal.line("erreur", &format!("state.json illisible ({e}) : copié en state.corrompu.json, état remis à zéro"));
                 State::default()
             }),
             Err(_) => State::default(),
         };
-        let mut engine = Engine { platform, state, path };
+        journal.line(
+            "info",
+            &format!(
+                "Ouverture du moteur (v{}, {}, {}) : thème {}, modules appliqués : {}",
+                env!("CARGO_PKG_VERSION"),
+                platform.name(),
+                if platform.is_elevated() { "admin" } else { "sans droits admin" },
+                if state.master { "actif" } else { "coupé" },
+                if state.applied.is_empty() { "aucun".to_string() } else { state.applied.keys().cloned().collect::<Vec<_>>().join(", ") },
+            ),
+        );
+        let mut engine = Engine { platform, state, path, journal };
         for def in catalog::catalog() {
             engine.state.enabled.entry(def.id.to_string()).or_insert(def.default_on);
         }
@@ -107,6 +123,16 @@ impl Engine {
 
     pub fn state_path(&self) -> &Path {
         &self.path
+    }
+
+    pub fn journal(&self) -> &Journal {
+        &self.journal
+    }
+
+    /// Inscrit une commande et son rapport au journal, puis rend le rapport.
+    fn done(&self, what: impl AsRef<str>, r: Report) -> Report {
+        self.journal.command(what.as_ref(), &r);
+        r
     }
 
     fn save(&self) -> Result<()> {
@@ -159,6 +185,7 @@ impl Engine {
             wired: modules.iter().filter(|m| m.wired).count(),
             modules,
             data_dir: self.platform.data_dir().display().to_string(),
+            journal_path: self.journal.path().display().to_string(),
         }
     }
 
@@ -229,19 +256,23 @@ impl Engine {
     /// AVANT d'y toucher, pour qu'un plantage en plein milieu reste réversible.
     fn apply_module(&mut self, id: &str, r: &mut Report) -> bool {
         if let Some(reason) = self.blocked_reason(id) {
+            self.journal.line("détail", &format!("{} bloqué : {reason}", name_of(id)));
             r.warn(format!("{} : {reason}", name_of(id)));
             return false;
         }
         let actions = match catalog::actions(id, &self.state.settings, &self.platform.data_dir(), self.platform.as_ref()) {
             Ok(a) => a,
             Err(e) => {
+                self.journal.line("détail", &format!("{} : actions impossibles à préparer : {e}", name_of(id)));
                 r.warn(format!("{} : {e}", name_of(id)));
                 return false;
             }
         };
+        self.journal.line("détail", &format!("{} : application de {} action(s)", name_of(id), actions.len()));
         let mut ok = true;
         for action in &actions {
             let target = action.target();
+            self.journal.line("détail", &format!("  {} -> {target}", name_of(id)));
             let known = self.state.applied.get(id).map_or(false, |v| v.iter().any(|o| o.target() == target));
             if !known {
                 match self.capture(action) {
@@ -264,7 +295,10 @@ impl Engine {
         }
         if !ok {
             // Échec partiel : on remet ce qui a déjà été touché.
+            self.journal.line("détail", &format!("{} : échec, retour à l'état d'origine", name_of(id)));
             self.revert_module(id, r);
+        } else {
+            self.journal.line("détail", &format!("{} : appliqué", name_of(id)));
         }
         ok
     }
@@ -272,6 +306,7 @@ impl Engine {
     /// Retire un module en rejouant ses originaux à l'envers.
     fn revert_module(&mut self, id: &str, r: &mut Report) -> bool {
         let Some(originals) = self.state.applied.remove(id) else { return true };
+        self.journal.line("détail", &format!("{} : retrait ({} élément(s) à restaurer)", name_of(id), originals.len()));
         let mut failed = Vec::new();
         for o in originals.iter().rev() {
             if let Err(e) = self.restore(o) {
@@ -326,7 +361,7 @@ impl Engine {
             r.info("Thème coupé : Windows est revenu à son état d'origine.");
         }
         self.finish(&touched, &mut r);
-        r
+        self.done(format!("Interrupteur principal {}", if on { "ON" } else { "OFF" }), r)
     }
 
     fn revert_everything(&mut self, r: &mut Report) -> Vec<&'static str> {
@@ -356,26 +391,27 @@ impl Engine {
         self.save_or_note(&mut r);
         self.finish(&touched, &mut r);
         r.info("Coupure d'urgence : toutes les personnalisations sont retirées.");
-        r
+        self.done("Coupure d'urgence", r)
     }
 
     pub fn set_module(&mut self, id: &str, on: bool) -> Report {
         let mut r = Report::default();
+        let what = format!("Module {id} {}", if on { "ON" } else { "OFF" });
         let Some(def) = catalog::find(id) else {
             r.error(format!("Module inconnu : {id}"));
-            return r;
+            return self.done(what, r);
         };
         self.state.enabled.insert(id.to_string(), on);
         self.save_or_note(&mut r);
         if !self.state.master {
             r.info(format!("{} sera appliqué à la prochaine activation du thème.", def.name));
-            return r;
+            return self.done(what, r);
         }
         let changed = if on { self.apply_module(id, &mut r) } else { self.revert_module(id, &mut r) };
         if changed {
             self.finish(&[def.id], &mut r);
         }
-        r
+        self.done(what, r)
     }
 
     fn reapply_if_applied(&mut self, ids: &[&'static str], r: &mut Report) {
@@ -402,20 +438,20 @@ impl Engine {
         self.save_or_note(&mut r);
         self.restart_if_applied("ile", &mut r);
         self.reapply_if_applied(&["appearance", "wallpaper", "bar", "dock", "start", "explorer"], &mut r);
-        r
+        self.done(format!("Palette {p:?}"), r)
     }
 
     pub fn set_accent(&mut self, hex: &str) -> Report {
         let mut r = Report::default();
         if parse_hex(hex).is_none() {
             r.error(format!("Couleur invalide : {hex}"));
-            return r;
+            return self.done(format!("Accent {hex}"), r);
         }
         self.state.settings.accent = hex.to_uppercase();
         self.save_or_note(&mut r);
         self.restart_if_applied("ile", &mut r);
         self.reapply_if_applied(&["appearance"], &mut r);
-        r
+        self.done(format!("Accent {hex}"), r)
     }
 
     pub fn set_source(&mut self, key: &str, path: &str) -> Report {
@@ -424,7 +460,7 @@ impl Engine {
         if path.is_empty() {
             self.state.settings.sources.remove(key);
         } else {
-            self.state.settings.sources.insert(key.to_string(), path);
+            self.state.settings.sources.insert(key.to_string(), path.clone());
         }
         self.save_or_note(&mut r);
         let module = match key {
@@ -433,9 +469,9 @@ impl Engine {
             "taskmgr" => "taskmgr",
             "windhawk" => {
                 self.reapply_if_applied(&["dock", "start", "explorer"], &mut r);
-                return r;
+                return self.done(format!("Source {key} = {path:?}"), r);
             }
-            _ => return r,
+            _ => return self.done(format!("Source {key} = {path:?}"), r),
         };
         // Un chemin changé : on retire l'ancienne version puis on applique la nouvelle.
         if self.state.applied.contains_key(module) {
@@ -445,7 +481,7 @@ impl Engine {
             }
             self.finish(&[catalog::find(module).map(|d| d.id).unwrap_or("bar")], &mut r);
         }
-        r
+        self.done(format!("Source {key} = {path:?}"), r)
     }
 
     pub fn set_autostart(&mut self, on: bool, exe: &Path) -> Report {
@@ -458,7 +494,7 @@ impl Engine {
             }
             Err(e) => r.error(format!("{e:#}")),
         }
-        r
+        self.done(format!("Lancement automatique {}", if on { "ON" } else { "OFF" }), r)
     }
 
     pub fn restore_point(&mut self) -> Report {
@@ -469,7 +505,7 @@ impl Engine {
                 "{e:#}. Vérifie que la protection du système est activée sur C: (Windows n'en crée qu'un par 24 h)."
             )),
         }
-        r
+        self.done("Point de restauration", r)
     }
 
     /// À l'ouverture de session : les réglages du registre sont toujours là,
@@ -478,14 +514,14 @@ impl Engine {
     pub fn resume(&mut self) -> Report {
         let mut r = Report::default();
         if !self.state.master {
-            return r;
+            return self.done("Reprise à l'ouverture de session (thème coupé, rien à faire)", r);
         }
         let ids: Vec<String> = self.state.applied.keys().cloned().collect();
         for id in ids {
             self.apply_module(&id, &mut r);
         }
         self.platform.broadcast_settings_change();
-        r
+        self.done("Reprise à l'ouverture de session", r)
     }
 
     // ---------- Garde anti-plantage ----------
@@ -494,9 +530,16 @@ impl Engine {
     /// arrivés à « stable », on considère que le thème fait planter le PC et on coupe tout.
     pub fn boot_guard(&mut self) -> Option<Report> {
         let tripped = self.state.unclean_starts >= 2 && !self.state.applied.is_empty();
+        if self.state.unclean_starts > 0 {
+            self.journal.line(
+                "attention",
+                &format!("Le lancement précédent n'est pas arrivé à « stable » ({} de suite)", self.state.unclean_starts),
+            );
+        }
         let out = if tripped {
             let mut r = self.panic();
             r.warn("Deux démarrages instables de suite : Régie a remis Windows d'origine par sécurité.");
+            self.journal.line("attention", "Garde anti-plantage déclenchée : tout a été retiré");
             Some(r)
         } else {
             None
@@ -511,6 +554,7 @@ impl Engine {
         if self.state.unclean_starts != 0 {
             self.state.unclean_starts = 0;
             let _ = self.save();
+            self.journal.line("info", "Démarrage stable");
         }
     }
 }

@@ -8,12 +8,14 @@
 
 pub mod catalog;
 pub mod engine;
+pub mod journal;
 pub mod model;
 pub mod platform;
 pub mod wallpaper;
 pub mod windhawk;
 
 pub use catalog::{catalog, Group, Impact, ModuleDef};
+pub use journal::Journal;
 pub use engine::{Engine, ModuleView, Note, NoteLevel, Report, View};
 pub use model::{Action, Hive, Original, Palette, RawValue, Settings, State};
 pub use platform::{default_platform, Platform, SimPlatform};

@@ -31,7 +31,7 @@
   const view = () => ({
     master: st.master, platform: "simulation", elevated: true, palette: st.palette, accent: st.accent, sources: st.sources, autostart: st.autostart,
     modules: C.map((c) => ({ id: c[0], name: c[1], desc: c[2], group: c[3], group_label: c[4], icon: c[5], impact: c[6], wired: c[7], enabled: !!st.enabled[c[0]], applied: !!st.applied[c[0]], blocked: blocked(c) })),
-    active: 0, wired: C.filter((c) => c[7]).length, data_dir: "C:\\Users\\Romain\\AppData\\Local\\Regie",
+    active: 0, wired: C.filter((c) => c[7]).length, data_dir: "C:\\Users\\Romain\\AppData\\Local\\Regie", journal_path: "C:\\Users\\Romain\\AppData\\Local\\Regie\\journal.log",
   });
   const note = (text, level = "info") => ({ notes: [{ level, text }] });
   const handlers = {
@@ -43,10 +43,13 @@
     set_source: ({ key, path }) => { if (path) st.sources[key] = path; else delete st.sources[key]; sync(); return { notes: [] }; },
     set_autostart: ({ on }) => { st.autostart = on; return note(on ? "Régie se lancera à l'ouverture de session." : "Régie ne se lance plus au démarrage."); },
     restore_point: () => note("Point de restauration créé."),
+    get_journal: () => null,
     panic: () => { st.master = false; sync(); return note("Coupure d'urgence : toutes les personnalisations sont retirées."); },
   };
   window.RegieMock = {
-    invoke: async (cmd, args) => { const report = handlers[cmd](args || {}); return { view: view(), report }; },
+    invoke: async (cmd, args) => {
+      if (cmd === "get_journal") return { path: "C:\\Users\\Romain\\AppData\\Local\\Regie\\journal.log", lines: ["2026-11-28 17:15:02Z [info] Ouverture du moteur (v0.2.0, simulation, admin)", "2026-11-28 17:15:40Z [cmd] Module widgets ON : ÉCHEC", "2026-11-28 17:15:40Z [erreur]   Widgets : Accès refusé. (os error 5)"] };
+      const report = handlers[cmd](args || {}); return { view: view(), report }; },
     listen: () => Promise.resolve(() => {}),
   };
 })();

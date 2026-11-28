@@ -86,6 +86,19 @@ async fn restore_point(state: tauri::State<'_, AppState>) -> Result<Reply, Strin
     Ok(reply(&e, r))
 }
 
+#[derive(Serialize)]
+struct JournalView {
+    path: String,
+    lines: Vec<String>,
+}
+
+#[tauri::command]
+fn get_journal(state: tauri::State<'_, AppState>, lines: Option<usize>) -> JournalView {
+    let e = state.engine();
+    let j = e.journal();
+    JournalView { path: j.path().display().to_string(), lines: j.tail(lines.unwrap_or(400)) }
+}
+
 #[tauri::command]
 async fn panic(state: tauri::State<'_, AppState>) -> Result<Reply, String> {
     let mut e = state.engine();
@@ -95,6 +108,13 @@ async fn panic(state: tauri::State<'_, AppState>) -> Result<Reply, String> {
 
 fn main() {
     let engine = Engine::open(default_platform()).expect("Régie ne peut pas ouvrir son état");
+    // Un plantage de Régie finit lui aussi dans le journal.
+    let crash_journal = engine.journal().clone();
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        crash_journal.line("erreur", &format!("Plantage de Régie : {info}"));
+        default_hook(info);
+    }));
     let background = std::env::args().any(|a| a == "--background");
     let panic_key = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SHIFT), Code::KeyR);
 
@@ -121,12 +141,13 @@ fn main() {
             set_source,
             set_autostart,
             restore_point,
+            get_journal,
             panic
         ])
         .setup(move |app| {
             // Coupure d'urgence disponible même fenêtre fermée ou cachée.
             if let Err(e) = app.global_shortcut().register(panic_key) {
-                eprintln!("Raccourci d'urgence indisponible : {e}");
+                app.state::<AppState>().engine().journal().line("attention", &format!("Raccourci d'urgence indisponible : {e}"));
             }
 
             let state = app.state::<AppState>();

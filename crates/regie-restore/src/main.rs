@@ -1,7 +1,7 @@
 //! regie-restore.exe : la sortie de secours.
 //! Fonctionne même si l'interface de Régie ne s'ouvre plus : relit l'état
 //! enregistré, retire toutes les personnalisations et coupe l'interrupteur maître.
-//! Un journal est écrit dans %LOCALAPPDATA%\Regie\restauration.log.
+//! Un journal est écrit dans %LOCALAPPDATA%\Regie\restauration.log, et le détail dans journal.log.
 
 use regie_core::{default_platform, Engine, NoteLevel};
 use std::io::Write;

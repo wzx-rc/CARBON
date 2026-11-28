@@ -204,3 +204,35 @@ fn yasb_gets_its_own_carbone_config_and_cleans_up() {
     assert!(!css.exists());
     assert!(!e.platform().process_running("yasb.exe"));
 }
+
+#[test]
+fn journal_records_commands_details_and_errors() {
+    let (mut e, dir) = engine("journal");
+    e.set_master(true);
+    let r = e.set_accent("pas-une-couleur");
+    assert!(r.has_errors());
+    let text = std::fs::read_to_string(dir.join("journal.log")).unwrap();
+    assert!(text.contains("Ouverture du moteur"), "{text}");
+    assert!(text.contains("[cmd] Interrupteur principal ON"), "{text}");
+    assert!(text.contains(" : appliqué"), "{text}");
+    assert!(text.contains("[cmd] Accent pas-une-couleur : ÉCHEC"), "{text}");
+    assert!(text.contains("[erreur]   Couleur invalide : pas-une-couleur"), "{text}");
+    // Chaque ligne commence par un horodatage UTC.
+    let first = text.lines().next().unwrap();
+    assert_eq!(&first[4..5], "-");
+    assert_eq!(&first[19..21], "Z ");
+    let tail = e.journal().tail(2);
+    assert_eq!(tail.len(), 2);
+    assert!(tail[1].contains("Couleur invalide"));
+    assert_eq!(e.view().journal_path, dir.join("journal.log").display().to_string());
+}
+
+#[test]
+fn journal_rotates_past_one_megabyte() {
+    let dir = tmpdir("journal-rotate");
+    let j = Journal::new(&dir);
+    std::fs::write(dir.join("journal.log"), vec![b'x'; 1024 * 1024 + 1]).unwrap();
+    j.line("info", "après rotation");
+    assert!(dir.join("journal.1.log").exists());
+    assert!(std::fs::read_to_string(dir.join("journal.log")).unwrap().contains("après rotation"));
+}

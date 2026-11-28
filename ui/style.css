@@ -171,3 +171,11 @@ h2 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
 
 .busy { cursor: progress; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Journal */
+.journal-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.journal-bar .mono-path { margin-left: 4px; }
+.journal { margin: 0; padding: 14px 16px; height: calc(100vh - 230px); min-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--rail); font: 11.5px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink-2); white-space: pre-wrap; word-break: break-word; user-select: text; }
+.journal .err { color: var(--error); }
+.journal .warn { color: var(--warn); }
+.journal .detail { color: var(--ink-3); }

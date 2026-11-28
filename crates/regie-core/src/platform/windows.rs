@@ -98,7 +98,7 @@ impl Platform for WinPlatform {
             .create_subkey(path)
             .with_context(|| format!("Accès refusé à {}\\{path}", hive.short()))?;
         let v = RegValue { bytes: value.bytes.clone(), vtype: to_regtype(value.kind) };
-        key.set_raw_value(name, &v).with_context(|| format!("Écriture de {name} refusée"))?;
+        key.set_raw_value(name, &v).with_context(|| format!("Écriture de {}\\{path}\\{name} refusée", hive.short()))?;
         Ok(())
     }
 
@@ -111,7 +111,7 @@ impl Platform for WinPlatform {
         match key.delete_value(name) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e).with_context(|| format!("Suppression de {name} refusée")),
+            Err(e) => Err(e).with_context(|| format!("Suppression de {}\\{path}\\{name} refusée", hive.short())),
         }
     }
 
@@ -192,18 +192,43 @@ impl Platform for WinPlatform {
     }
 
     fn restart_explorer(&self) -> Result<()> {
-        // Windows relance l'Explorateur tout seul (AutoRestartShell), avec les droits
-        // de l'utilisateur : on ne le relance pas nous-mêmes depuis un processus admin.
+        // Windows ne relance l'Explorateur tout seul (AutoRestartShell) que de façon
+        // aléatoire après un taskkill /F. On attend un peu, puis on le relance nous-mêmes,
+        // avec les droits de l'utilisateur (tâche planifiée « LIMITED ») plutôt qu'en admin.
         let _ = hidden("taskkill").args(["/F", "/IM", "explorer.exe"]).output();
-        let start = Instant::now();
+        let wait = |secs: u64| {
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(secs) {
+                if self.process_running("explorer.exe") {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(400));
+            }
+            false
+        };
         std::thread::sleep(Duration::from_millis(800));
-        while start.elapsed() < Duration::from_secs(8) {
-            if self.process_running("explorer.exe") {
+        if wait(3) {
+            return Ok(());
+        }
+        let task = "RegieRelanceExplorateur";
+        let created = hidden("schtasks")
+            .args(["/Create", "/TN", task, "/TR", "explorer.exe", "/SC", "ONCE", "/ST", "00:00", "/RL", "LIMITED", "/IT", "/F"])
+            .output()
+            .map_or(false, |o| o.status.success());
+        if created {
+            let _ = hidden("schtasks").args(["/Run", "/TN", task]).output();
+            let ok = wait(6);
+            let _ = hidden("schtasks").args(["/Delete", "/TN", task, "/F"]).output();
+            if ok {
                 return Ok(());
             }
-            std::thread::sleep(Duration::from_millis(400));
         }
-        Err(anyhow!("L'Explorateur ne s'est pas relancé : ouvre le Gestionnaire des tâches, Fichier, Exécuter, explorer.exe"))
+        // Dernier recours : lancement direct (hérite des droits de Régie).
+        let _ = Command::new("explorer.exe").creation_flags(DETACHED_PROCESS).spawn();
+        if wait(6) {
+            return Ok(());
+        }
+        Err(anyhow!("L'Explorateur ne s'est pas relancé : Ctrl+Maj+Échap, Exécuter une nouvelle tâche, explorer.exe"))
     }
 
     fn is_elevated(&self) -> bool {
