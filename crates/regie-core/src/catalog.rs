@@ -64,7 +64,7 @@ static CATALOG: &[ModuleDef] = &[
     m("explorer", "Explorateur", "Fonds et volets en Carbone (Windhawk)", Group::Fenetres, "folder", Impact::Hot, true, true, true),
     m("taskmgr", "Gestionnaire des tâches", "Remplace taskmgr.exe, Ctrl+Maj+Échap compris", Group::Fenetres, "pulse", Impact::Hot, true, true, false),
     m("icons", "Icônes système", "Dossiers et icônes en graphite", Group::Fenetres, "image", Impact::Reboot, true, false, false),
-    m("widgets", "Widgets", "Coupe le panneau Widgets", Group::Allegement, "widgets", Impact::Explorer, true, true, true),
+    m("widgets", "Widgets", "Masque le bouton Widgets de la barre", Group::Allegement, "widgets", Impact::Explorer, false, true, true),
     m("copilot", "Copilot", "Retiré de la barre et du système", Group::Allegement, "spark", Impact::Explorer, false, true, true),
     m("search", "Recherche web", "Démarrer ne cherche plus sur Bing", Group::Allegement, "search", Impact::Explorer, false, true, true),
     m("telemetry", "Télémétrie", "Collecte de données réduite au minimum", Group::Allegement, "signal", Impact::Hot, true, true, false),
@@ -131,7 +131,9 @@ pub fn actions(id: &str, settings: &Settings, data_dir: &Path, platform: &dyn Pl
             let exe = source(settings, "taskmgr", "ton gestionnaire des tâches")?;
             vec![reg(LocalMachine, IFEO_TASKMGR, "Debugger", RawValue::sz(&format!("\"{}\"", exe.display())))]
         }
-        "widgets" => vec![reg(LocalMachine, r"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", RawValue::dword(0))],
+        // La stratégie HKLM\SOFTWARE\Policies\Microsoft\Dsh est refusée (accès refusé) sur certains
+        // Windows 11 récents, même en admin : on masque le bouton Widgets côté utilisateur.
+        "widgets" => vec![reg(CurrentUser, ADVANCED, "TaskbarDa", RawValue::dword(0))],
         "copilot" => vec![
             reg(CurrentUser, ADVANCED, "ShowCopilotButton", RawValue::dword(0)),
             reg(CurrentUser, r"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", RawValue::dword(1)),
