@@ -26,7 +26,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force src-tauri/bin | Out-Null
-          Copy-Item target/release/regie-restore.exe src-tauri/bin/
+          Copy-Item target/release/regie-restore.exe, target/release/regie-ctl.exe src-tauri/bin/
 
       - name: Installer la CLI Tauri
         run: cargo install tauri-cli --version "^2" --locked
@@ -40,4 +40,5 @@ jobs:
           path: |
             target/release/bundle/nsis/*.exe
             target/release/regie-restore.exe
+            target/release/regie-ctl.exe
           if-no-files-found: error

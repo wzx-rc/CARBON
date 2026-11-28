@@ -10,7 +10,7 @@ git pull --ff-only
 cargo test -p regie-core
 cargo build --release -p regie-restore
 New-Item -ItemType Directory -Force src-tauri/bin | Out-Null
-Copy-Item target/release/regie-restore.exe src-tauri/bin/ -Force
+Copy-Item target/release/regie-restore.exe, target/release/regie-ctl.exe src-tauri/bin/ -Force
 cargo tauri build --config src-tauri/ci.conf.json
 
 $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Sort-Object LastWriteTime | Select-Object -Last 1

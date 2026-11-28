@@ -1,5 +1,5 @@
 {
   "bundle": {
-    "resources": ["bin/regie-restore.exe"]
+    "resources": ["bin/regie-restore.exe", "bin/regie-ctl.exe"]
   }
 }

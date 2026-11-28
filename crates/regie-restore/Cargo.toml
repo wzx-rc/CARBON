@@ -9,8 +9,13 @@ description = "Remet Windows d'origine sans passer par l'interface de Régie"
 name = "regie-restore"
 path = "src/main.rs"
 
+[[bin]]
+name = "regie-ctl"
+path = "src/ctl.rs"
+
 [dependencies]
 regie-core = { path = "../regie-core" }
+serde_json.workspace = true
 
 [build-dependencies]
 embed-manifest = "1.4"
