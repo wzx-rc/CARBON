@@ -64,7 +64,7 @@ static CATALOG: &[ModuleDef] = &[
     m("explorer", "Explorateur", "Fonds et volets en Carbone (Windhawk)", Group::Fenetres, "folder", Impact::Hot, true, true, true),
     m("taskmgr", "Gestionnaire des tâches", "Remplace taskmgr.exe, Ctrl+Maj+Échap compris", Group::Fenetres, "pulse", Impact::Hot, true, true, false),
     m("icons", "Icônes système", "Dossiers et icônes en graphite", Group::Fenetres, "image", Impact::Reboot, true, false, false),
-    m("widgets", "Widgets", "Masque le bouton Widgets de la barre", Group::Allegement, "widgets", Impact::Explorer, false, true, true),
+    m("widgets", "Widgets", "Protégé par Windows 11 : à couper dans Paramètres, Personnalisation, Barre des tâches", Group::Allegement, "widgets", Impact::Explorer, false, false, false),
     m("copilot", "Copilot", "Retiré de la barre et du système", Group::Allegement, "spark", Impact::Explorer, false, true, true),
     m("search", "Recherche web", "Démarrer ne cherche plus sur Bing", Group::Allegement, "search", Impact::Explorer, false, true, true),
     m("telemetry", "Télémétrie", "Collecte de données réduite au minimum", Group::Allegement, "signal", Impact::Hot, true, true, false),
@@ -109,6 +109,9 @@ fn source(settings: &Settings, key: &str, label: &str) -> Result<PathBuf, String
 pub fn actions(id: &str, settings: &Settings, data_dir: &Path, platform: &dyn Platform) -> Result<Vec<Action>, String> {
     let def = find(id).ok_or_else(|| format!("Module inconnu : {id}"))?;
     if !def.wired {
+        if id == "widgets" {
+            return Err("Windows 11 protège ce réglage : coupe Widgets dans Paramètres, Personnalisation, Barre des tâches.".into());
+        }
         return Err("Pas encore branché : arrive dans une prochaine version.".into());
     }
     use Hive::*;

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/regie-core", "crates/regie-restore", "src-tauri"]
 
 [workspace.package]
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 license = "UNLICENSED"
 

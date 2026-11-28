@@ -303,12 +303,26 @@ impl Engine {
         ok
     }
 
+    fn already_original(&self, o: &Original) -> bool {
+        match o {
+            Original::Reg { hive, path, name, prev } => {
+                self.platform.reg_read(*hive, path, name).map_or(false, |now| &now == prev)
+            }
+            _ => false,
+        }
+    }
+
     /// Retire un module en rejouant ses originaux à l'envers.
     fn revert_module(&mut self, id: &str, r: &mut Report) -> bool {
         let Some(originals) = self.state.applied.remove(id) else { return true };
         self.journal.line("détail", &format!("{} : retrait ({} élément(s) à restaurer)", name_of(id), originals.len()));
         let mut failed = Vec::new();
         for o in originals.iter().rev() {
+            // Rien à remettre si la cible a déjà sa valeur d'origine (écriture qui avait
+            // échoué, par exemple sur une valeur protégée par Windows).
+            if self.already_original(o) {
+                continue;
+            }
             if let Err(e) = self.restore(o) {
                 r.error(format!("{} : restauration incomplète ({e:#})", name_of(id)));
                 failed.push(o.clone());
@@ -518,7 +532,12 @@ impl Engine {
         }
         let ids: Vec<String> = self.state.applied.keys().cloned().collect();
         for id in ids {
-            self.apply_module(&id, &mut r);
+            // Un module retiré du catalogue ou débranché depuis : on le retire proprement.
+            if catalog::find(&id).map_or(true, |d| !d.wired) {
+                self.revert_module(&id, &mut r);
+            } else {
+                self.apply_module(&id, &mut r);
+            }
         }
         self.platform.broadcast_settings_change();
         self.done("Reprise à l'ouverture de session", r)

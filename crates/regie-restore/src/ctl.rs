@@ -12,6 +12,9 @@
 //! console à part : la sortie est donc aussi écrite dans
 //! %LOCALAPPDATA%\Regie\ctl-sortie.txt, et chaque commande est inscrite au journal.
 //!
+//! Depuis PowerShell, n'utilise pas `Start-Process -Wait` : il attendrait aussi la barre et
+//! Pulsar, que Régie lance. Prends `(Start-Process … -PassThru).WaitForExit()`.
+//!
 //! L'interface garde son état en mémoire : ferme Régie avant de piloter (sinon la
 //! commande est refusée, sauf avec --force), puis rouvre-la.
 
